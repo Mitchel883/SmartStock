@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_example_app/mock_data/flashcard_data.dart';
+import 'package:flutter_example_app/screens/flashcard_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
