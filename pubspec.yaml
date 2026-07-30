@@ -32,6 +32,10 @@ dependencies:
   flutter:
     sdk: flutter
   sensors_plus: ^7.0.0
+  http: ^1.2.1
+  mobile_scanner: ^7.0.1
+  qr_flutter: ^4.0.0
+  image_picker: ^1.1.2
 
 dev_dependencies:
 
