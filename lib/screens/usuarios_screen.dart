@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import 'usuario_detalle_screen.dart';
 
 class UsuariosScreen extends StatefulWidget {
   const UsuariosScreen({super.key});
@@ -47,64 +48,6 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
     });
   }
 
-  Future<void> cambiarRol(String idUsuario, String rolActual) async {
-    final nuevoRol = await showDialog<String>(
-      context: context,
-      builder: (_) => SimpleDialog(
-        title: const Text("Cambiar rol"),
-        children: [
-          for (final r in ["Administrador", "Empleado", "Cliente"])
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, r),
-              child: Text(r),
-            ),
-        ],
-      ),
-    );
-
-    if (nuevoRol == null || nuevoRol == rolActual) return;
-
-    if (await ApiService.actualizarRol(idUsuario: idUsuario, rol: nuevoRol)) {
-      await cargarUsuarios();
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Rol actualizado")));
-      }
-    }
-  }
-
-  Future<void> eliminarUsuario(String idUsuario, String nombre) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Eliminar usuario"),
-        content: Text("¿Eliminar a $nombre?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text("Cancelar"),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text("Eliminar"),
-          ),
-        ],
-      ),
-    );
-
-    if (ok != true) return;
-
-    if (await ApiService.eliminarUsuario(idUsuario)) {
-      await cargarUsuarios();
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Usuario eliminado")));
-      }
-    }
-  }
-
   Color rolColor(String rol) {
     switch (rol) {
       case "Administrador":
@@ -145,74 +88,58 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                         borderRadius: BorderRadius.circular(18),
                       ),
                       margin: const EdgeInsets.only(bottom: 14),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const CircleAvatar(
-                                  radius: 26,
-                                  child: Icon(Icons.person),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        usuario["nombre"] ?? "",
-                                        style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(usuario["correo"] ?? ""),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Chip(
-                              avatar: Icon(
-                                Icons.verified_user,
-                                size: 18,
-                                color: rolColor(usuario["rol"] ?? ""),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () async {
+                          final actualizo = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => UsuarioDetalleScreen(
+                                usuario: Map<String, dynamic>.from(usuario),
                               ),
-                              label: Text(usuario["rol"] ?? ""),
                             ),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                OutlinedButton.icon(
-                                  onPressed: () {
-                                    cambiarRol(
-                                      usuario["id_usuario"].toString(),
-                                      usuario["rol"],
-                                    );
-                                  },
-                                  icon: const Icon(Icons.edit),
-                                  label: const Text("Rol"),
+                          );
+                          if (actualizo == true) cargarUsuarios();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              const CircleAvatar(
+                                radius: 26,
+                                child: Icon(Icons.person),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      usuario["nombre"] ?? "",
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(usuario["correo"] ?? ""),
+                                    const SizedBox(height: 8),
+                                    Chip(
+                                      avatar: Icon(
+                                        Icons.verified_user,
+                                        size: 16,
+                                        color: rolColor(usuario["rol"] ?? ""),
+                                      ),
+                                      label: Text(usuario["rol"] ?? ""),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 8),
-                                FilledButton.icon(
-                                  onPressed: () {
-                                    eliminarUsuario(
-                                      usuario["id_usuario"].toString(),
-                                      usuario["nombre"],
-                                    );
-                                  },
-                                  icon: const Icon(Icons.delete),
-                                  label: const Text("Eliminar"),
-                                ),
-                              ],
-                            ),
-                          ],
+                              ),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
                         ),
                       ),
                     );

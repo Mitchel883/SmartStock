@@ -87,6 +87,8 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  static final RegExp _correoValido = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
   Future<void> ingresar() async {
     if (correoController.text.isEmpty || passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -95,14 +97,35 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    if (!_correoValido.hasMatch(correoController.text.trim())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Ingresa un correo con formato válido")),
+      );
+      return;
+    }
+
     setState(() {
       _loading = true;
     });
 
-    final usuario = await ApiService.login(
-      correoController.text.trim(),
-      passwordController.text,
-    );
+    Map<String, dynamic>? usuario;
+    String? errorConexion;
+
+    try {
+      usuario = await ApiService.login(
+        correoController.text.trim(),
+        passwordController.text,
+      ).timeout(const Duration(seconds: 10));
+    } catch (e) {
+      // Antes, si el servidor no respondía (IP equivocada, red distinta,
+      // XAMPP apagado, etc.), el botón se quedaba girando para siempre
+      // sin avisar nada. Ahora, a los 10 segundos se rinde y muestra
+      // un mensaje claro.
+      errorConexion =
+          "No se pudo conectar al servidor. Revisa que tu teléfono/emulador "
+          "y tu servidor estén en la misma red, y que la IP en "
+          "api_service.dart sea la correcta.";
+    }
 
     if (!mounted) return;
 
@@ -110,14 +133,24 @@ class _LoginScreenState extends State<LoginScreen> {
       _loading = false;
     });
 
+    if (errorConexion != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(errorConexion)));
+      return;
+    }
+
     if (usuario != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Bienvenido ${usuario["nombre"]}")),
-      );
+      final u = usuario; // variable aparte: Dart no deja usar el tipo
+      // "no nulo" dentro de un closure (el builder de
+      // abajo) si sigues usando la variable original.
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Bienvenido ${u["nombre"]}")));
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => DashboardScreen(rol: usuario["rol"])),
+        MaterialPageRoute(builder: (_) => DashboardScreen(rol: u["rol"])),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(

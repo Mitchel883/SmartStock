@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../services/sesion_usuario.dart';
 import '../widgets/dashboard_stat_card.dart';
 
 import 'home_screen.dart';
@@ -8,6 +9,7 @@ import 'inventario_screen.dart';
 import 'historial_movimientos_screen.dart';
 import 'login_screen.dart';
 import 'usuarios_screen.dart';
+import 'usuario_detalle_screen.dart';
 import '../widgets/quick_action_card.dart';
 import '../widgets/section_title.dart';
 import 'reportes_screen.dart';
@@ -53,13 +55,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    final isAdministrador = widget.rol == "Administrador";
-    final isCliente = widget.rol == "Cliente";
+    final puedeVerDashboard = SesionUsuario.puede("ver_dashboard_completo");
+    final puedeUsuarios = SesionUsuario.puede("gestionar_usuarios");
+    final puedeInventario = SesionUsuario.puede("ver_inventario");
+    final puedeHistorial = SesionUsuario.puede("ver_historial_completo") ||
+        SesionUsuario.puede("ver_historial_propio");
+    final puedeReportes = SesionUsuario.puede("ver_reportes");
 
     return Scaffold(
       appBar: AppBar(
         title: const Text("SmartStock"),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.account_circle_outlined),
+            tooltip: "Mi perfil",
+            onPressed: () {
+              if (SesionUsuario.usuario == null) return;
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => UsuarioDetalleScreen(
+                    usuario: SesionUsuario.usuario!,
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: "Actualizar",
@@ -67,7 +88,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            onPressed: () {
+            onPressed: () async {
+              await ApiService.cerrarSesion();
+              if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -83,7 +106,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            if (!isCliente) ...[
+            if (puedeVerDashboard) ...[
               const SectionTitle(
                 title: "Resumen General",
                 subtitle: "Estado actual del sistema",
@@ -167,7 +190,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   },
                 ),
 
-                if (isAdministrador)
+                if (puedeUsuarios)
                   QuickActionCard(
                     title: "Usuarios",
                     icon: Icons.people,
@@ -182,7 +205,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     },
                   ),
 
-                if (!isCliente)
+                if (puedeInventario)
                   QuickActionCard(
                     title: "Inventario",
                     icon: Icons.warehouse,
@@ -197,7 +220,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     },
                   ),
 
-                if (!isCliente)
+                if (puedeHistorial)
                   QuickActionCard(
                     title: "Historial",
                     icon: Icons.history,
@@ -212,7 +235,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     },
                   ),
 
-                if (isAdministrador)
+                if (puedeReportes)
                   QuickActionCard(
                     title: "Reportes",
                     icon: Icons.bar_chart,

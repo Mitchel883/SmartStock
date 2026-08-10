@@ -1,142 +1,139 @@
 import 'package:flutter/material.dart';
-import '../screens/product_qr_screen.dart';
+import '../services/api_service.dart';
 
+/// Tarjeta de producto estilo catálogo (imagen, SKU, precio, stock
+/// total con indicador de color) usada en la lista de Productos.
 class ProductCard extends StatelessWidget {
   final Map<String, dynamic> producto;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
-  final VoidCallback? onBuy;
+  final VoidCallback? onTap;
 
-  const ProductCard({
-    super.key,
-    required this.producto,
-    this.onEdit,
-    this.onDelete,
-    this.onBuy,
-  });
+  const ProductCard({super.key, required this.producto, this.onTap});
 
-  Color getStockColor(int stock) {
-    if (stock <= 3) return Colors.red;
-    if (stock <= 10) return Colors.orange;
+  Color _colorStock(int stock) {
+    if (stock <= 0) return Colors.grey;
+    if (stock <= 5) return Colors.red;
+    if (stock <= 15) return Colors.orange;
     return Colors.green;
+  }
+
+  String _etiquetaStock(int stock) {
+    if (stock <= 0) return "SIN STOCK";
+    if (stock <= 5) return "STOCK BAJO";
+    return "EN STOCK";
   }
 
   @override
   Widget build(BuildContext context) {
     final stock = int.tryParse(producto["stock"].toString()) ?? 0;
+    final imagen = (producto["imagen"] ?? "").toString();
+    final color = _colorStock(stock);
 
     return Card(
-      elevation: 3,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                const CircleAvatar(radius: 24, child: Icon(Icons.inventory_2)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    producto["nombre"] ?? "",
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+      elevation: 2,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: imagen.isNotEmpty
+                    ? Image.network(
+                        "${ApiService.baseUrl}/$imagen",
+                        width: 64,
+                        height: 64,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          width: 64,
+                          height: 64,
+                          color: Colors.grey.shade200,
+                          child: const Icon(Icons.image_not_supported),
+                        ),
+                      )
+                    : Container(
+                        width: 64,
+                        height: 64,
+                        color: Colors.grey.shade200,
+                        child: const Icon(Icons.inventory_2),
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      producto["nombre"] ?? "",
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ),
-                if (onBuy == null)
-                  IconButton(
-                    icon: const Icon(Icons.qr_code),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ProductQrScreen(
-                            idProducto: producto["id_producto"].toString(),
+                    const SizedBox(height: 2),
+                    Text(
+                      "SKU: ${producto["sku"] ?? "-"}",
+                      style: const TextStyle(
+                        color: Colors.grey,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: color.withOpacity(.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.circle, size: 8, color: color),
+                              const SizedBox(width: 4),
+                              Text(
+                                _etiquetaStock(stock),
+                                style: TextStyle(
+                                  color: color,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                    },
-                  ),
-                if (onEdit != null || onDelete != null)
-                  PopupMenuButton<String>(
-                    onSelected: (value) {
-                      if (value == "editar") {
-                        onEdit?.call();
-                      } else if (value == "eliminar") {
-                        onDelete?.call();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      if (onEdit != null)
-                        const PopupMenuItem(
-                          value: "editar",
-                          child: Text("Editar"),
+                        const SizedBox(width: 8),
+                        Text(
+                          "$stock unidades",
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
                         ),
-                      if (onDelete != null)
-                        const PopupMenuItem(
-                          value: "eliminar",
-                          child: Text("Eliminar"),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Chip(label: Text(producto["categoria"] ?? "")),
-                if (onBuy == null) ...[
-                  const SizedBox(width: 8),
-                  Chip(label: Text(producto["talla"] ?? "")),
-                  const SizedBox(width: 8),
-                  Chip(label: Text(producto["color"] ?? "")),
-                ],
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Text(
-                  "\$${producto["precio"]}",
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: getStockColor(stock).withOpacity(.15),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    "Stock: $stock",
-                    style: TextStyle(
-                      color: getStockColor(stock),
-                      fontWeight: FontWeight.bold,
+                      ],
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-            if (onBuy != null) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: onBuy,
-                  child: const Text("Comprar"),
+              ),
+              Text(
+                "\$${producto["precio"]}",
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
                 ),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );

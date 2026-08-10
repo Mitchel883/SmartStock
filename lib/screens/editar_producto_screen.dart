@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../widgets/stock_talla_editor.dart';
 
 class EditarProductoScreen extends StatefulWidget {
   final Map<String, dynamic> producto;
@@ -13,11 +14,11 @@ class _EditarProductoScreenState extends State<EditarProductoScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final nombre = TextEditingController();
-  final categoria = TextEditingController();
-  final talla = TextEditingController();
   final color = TextEditingController();
   final precio = TextEditingController();
-  final stock = TextEditingController();
+
+  String? categoria;
+  Map<String, int> stockPorTalla = {};
 
   bool guardando = false;
 
@@ -25,11 +26,17 @@ class _EditarProductoScreenState extends State<EditarProductoScreen> {
   void initState() {
     super.initState();
     nombre.text = widget.producto['nombre'] ?? '';
-    categoria.text = widget.producto['categoria'] ?? '';
-    talla.text = widget.producto['talla'] ?? '';
+    categoria = widget.producto['categoria'];
     color.text = widget.producto['color'] ?? '';
     precio.text = widget.producto['precio'].toString();
-    stock.text = widget.producto['stock'].toString();
+
+    final tallas = widget.producto['tallas'];
+    if (tallas is List) {
+      for (final t in tallas) {
+        stockPorTalla[t['talla'].toString()] =
+            int.tryParse(t['stock'].toString()) ?? 0;
+      }
+    }
   }
 
   Widget campo(
@@ -55,19 +62,18 @@ class _EditarProductoScreenState extends State<EditarProductoScreen> {
   }
 
   Future<void> guardar() async {
-    // Actualiza el producto existente
-
     if (!_formKey.currentState!.validate()) return;
+    if (categoria == null) return;
+
     setState(() => guardando = true);
 
     final ok = await ApiService.actualizarProducto(
       idProducto: widget.producto["id_producto"].toString(),
       nombre: nombre.text,
-      categoria: categoria.text,
-      talla: talla.text,
+      categoria: categoria!,
       color: color.text,
       precio: precio.text,
-      stock: stock.text,
+      tallas: stockPorTalla,
     );
 
     if (!mounted) return;
@@ -84,6 +90,8 @@ class _EditarProductoScreenState extends State<EditarProductoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sku = widget.producto['sku'];
+
     return Scaffold(
       appBar: AppBar(title: const Text("Editar producto")),
       body: Form(
@@ -91,11 +99,29 @@ class _EditarProductoScreenState extends State<EditarProductoScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Icon(Icons.inventory_2, size: 72),
-            const SizedBox(height: 20),
+            if (sku != null) ...[
+              Chip(label: Text("SKU: $sku")),
+              const SizedBox(height: 16),
+            ],
             campo(nombre, "Nombre", Icons.badge),
-            campo(categoria, "Categoría", Icons.category),
-            campo(talla, "Talla", Icons.straighten),
+
+            const Text(
+              "Categoría",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              categoria ?? '',
+              style: const TextStyle(fontSize: 16),
+            ),
+            const Text(
+              "La categoría no se puede cambiar aquí (cambiaría qué tallas "
+              "aplican). Si necesitas moverlo de categoría, elimínalo y "
+              "créalo de nuevo.",
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+
+            const SizedBox(height: 20),
             campo(color, "Color", Icons.palette),
             campo(
               precio,
@@ -103,8 +129,35 @@ class _EditarProductoScreenState extends State<EditarProductoScreen> {
               Icons.attach_money,
               type: TextInputType.number,
             ),
-            campo(stock, "Stock", Icons.numbers, type: TextInputType.number),
+
             const SizedBox(height: 12),
+            const Text(
+              "Stock por talla",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              elevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: StockPorTallaEditor(
+                  categoria: categoria ?? '',
+                  stockPorTalla: stockPorTalla,
+                  onChanged: (m) => setState(() => stockPorTalla = m),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              "Los cambios de stock aquí quedan registrados en el "
+              "historial de movimientos (Entrada/Salida) a tu nombre.",
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+
+            const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: guardando ? null : guardar,
               icon: guardando

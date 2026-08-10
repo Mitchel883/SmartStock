@@ -123,7 +123,10 @@ class _HistorialMovimientosScreenState
                           ),
                         ),
                         title: Text(
-                          movimiento["nombre"].toString(),
+                          movimiento["talla"] != null &&
+                                  movimiento["talla"].toString().isNotEmpty
+                              ? "${movimiento["nombre"]} • Talla ${movimiento["talla"]}"
+                              : movimiento["nombre"].toString(),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         subtitle: Padding(
@@ -134,6 +137,19 @@ class _HistorialMovimientosScreenState
                               Text("Cantidad: ${movimiento["cantidad"]}"),
                               const SizedBox(height: 4),
                               Text(movimiento["fecha"].toString()),
+                              if ((movimiento["usuario_nombre"] ?? "")
+                                  .toString()
+                                  .isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  "Por: ${movimiento["usuario_nombre"]}"
+                                  "${movimiento["usuario_rol"] != null ? " (${movimiento["usuario_rol"]})" : ""}",
+                                  style: const TextStyle(
+                                    fontStyle: FontStyle.italic,
+                                    color: Colors.black54,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

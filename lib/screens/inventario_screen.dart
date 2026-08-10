@@ -13,9 +13,8 @@ class _InventarioScreenState extends State<InventarioScreen> {
   List productos = [];
   bool cargando = true;
 
-  Map<String, dynamic>? productoEscaneado;
-
-  String? productoSeleccionado;
+  Map<String, dynamic>? productoSeleccionado;
+  String? idTallaSeleccionada;
   String tipoMovimiento = "Entrada";
   final TextEditingController cantidadController = TextEditingController();
 
@@ -54,11 +53,9 @@ class _InventarioScreenState extends State<InventarioScreen> {
 
     if (producto != null) {
       setState(() {
-        productoSeleccionado = producto["id_producto"].toString();
-
-        productoEscaneado = producto;
+        productoSeleccionado = producto;
+        idTallaSeleccionada = null;
       });
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Producto encontrado: ${producto["nombre"]}")),
       );
@@ -69,8 +66,13 @@ class _InventarioScreenState extends State<InventarioScreen> {
     }
   }
 
+  List get _tallasDelProducto =>
+      productoSeleccionado?["tallas"] is List
+          ? productoSeleccionado!["tallas"]
+          : [];
+
   Future<void> registrarMovimiento() async {
-    if (productoSeleccionado == null ||
+    if (idTallaSeleccionada == null ||
         cantidadController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Completa todos los campos")),
@@ -79,7 +81,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
     }
 
     final ok = await ApiService.registrarMovimiento(
-      idProducto: productoSeleccionado!,
+      idTalla: idTallaSeleccionada!,
       tipoMovimiento: tipoMovimiento,
       cantidad: cantidadController.text,
     );
@@ -90,10 +92,12 @@ class _InventarioScreenState extends State<InventarioScreen> {
       cantidadController.clear();
       await cargarProductos();
 
-      final producto = await ApiService.buscarProducto(productoSeleccionado!);
+      final producto = await ApiService.buscarProducto(
+        productoSeleccionado!["id_producto"].toString(),
+      );
 
       setState(() {
-        productoEscaneado = producto;
+        productoSeleccionado = producto;
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -107,14 +111,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
   }
 
   Color colorMovimiento() {
-    switch (tipoMovimiento) {
-      case "Entrada":
-        return Colors.green;
-      case "Salida":
-        return Colors.orange;
-      default:
-        return Colors.red;
-    }
+    return tipoMovimiento == "Entrada" ? Colors.green : Colors.orange;
   }
 
   @override
@@ -160,131 +157,58 @@ class _InventarioScreenState extends State<InventarioScreen> {
                             ],
                           ),
                           const SizedBox(height: 20),
-                          if (productoEscaneado != null) ...[
-                            Card(
-                              elevation: 4,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  children: [
-                                    if (productoEscaneado!["imagen"] != null &&
-                                        productoEscaneado!["imagen"]
-                                            .toString()
-                                            .isNotEmpty)
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: Image.network(
-                                          "${ApiService.baseUrl}/${productoEscaneado!["imagen"]}",
-                                          height: 180,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              const Icon(
-                                                Icons.image_not_supported,
-                                                size: 100,
-                                              ),
-                                        ),
-                                      )
-                                    else
-                                      const Icon(
-                                        Icons.inventory_2,
-                                        size: 100,
-                                        color: Colors.grey,
-                                      ),
-
-                                    const SizedBox(height: 15),
-
-                                    Text(
-                                      productoEscaneado!["nombre"],
-                                      style: const TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-
-                                    const SizedBox(height: 10),
-
-                                    ListTile(
-                                      leading: const Icon(Icons.category),
-                                      title: const Text("Categoría"),
-                                      subtitle: Text(
-                                        productoEscaneado!["categoria"],
-                                      ),
-                                    ),
-
-                                    ListTile(
-                                      leading: const Icon(Icons.straighten),
-                                      title: const Text("Talla"),
-                                      subtitle: Text(
-                                        productoEscaneado!["talla"],
-                                      ),
-                                    ),
-
-                                    ListTile(
-                                      leading: const Icon(Icons.palette),
-                                      title: const Text("Color"),
-                                      subtitle: Text(
-                                        productoEscaneado!["color"],
-                                      ),
-                                    ),
-
-                                    ListTile(
-                                      leading: const Icon(Icons.attach_money),
-                                      title: const Text("Precio"),
-                                      subtitle: Text(
-                                        "\$${productoEscaneado!["precio"]}",
-                                      ),
-                                    ),
-
-                                    ListTile(
-                                      leading: const Icon(Icons.inventory),
-                                      title: const Text("Stock"),
-                                      subtitle: Text(
-                                        productoEscaneado!["stock"].toString(),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                          DropdownButtonFormField<String>(
+                            decoration: const InputDecoration(
+                              labelText: "Producto",
+                              border: OutlineInputBorder(),
+                              prefixIcon: Icon(Icons.inventory),
                             ),
-
-                            const SizedBox(height: 20),
-                          ],
-                          if (productoEscaneado == null)
+                            value: productoSeleccionado?["id_producto"]
+                                .toString(),
+                            items: productos.map<DropdownMenuItem<String>>((
+                              p,
+                            ) {
+                              return DropdownMenuItem(
+                                value: p["id_producto"].toString(),
+                                child: Text(
+                                  "${p["nombre"]} (Stock: ${p["stock"]})",
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (v) async {
+                              if (v == null) return;
+                              final producto =
+                                  await ApiService.buscarProducto(v);
+                              if (producto != null) {
+                                setState(() {
+                                  productoSeleccionado = producto;
+                                  idTallaSeleccionada = null;
+                                });
+                              }
+                            },
+                          ),
+                          if (productoSeleccionado != null) ...[
+                            const SizedBox(height: 16),
                             DropdownButtonFormField<String>(
                               decoration: const InputDecoration(
-                                labelText: "Producto",
+                                labelText: "Talla",
                                 border: OutlineInputBorder(),
-                                prefixIcon: Icon(Icons.inventory),
+                                prefixIcon: Icon(Icons.straighten),
                               ),
-                              value: productoSeleccionado,
-                              items: productos.map<DropdownMenuItem<String>>((
-                                p,
-                              ) {
+                              value: idTallaSeleccionada,
+                              items: _tallasDelProducto
+                                  .map<DropdownMenuItem<String>>((t) {
                                 return DropdownMenuItem(
-                                  value: p["id_producto"].toString(),
+                                  value: t["id_talla"].toString(),
                                   child: Text(
-                                    "${p["nombre"]} (Stock: ${p["stock"]})",
+                                    "${t["talla"]} (Stock: ${t["stock"]})",
                                   ),
                                 );
                               }).toList(),
-                              onChanged: (v) async {
-                                if (v == null) return;
-
-                                final producto =
-                                    await ApiService.buscarProducto(v);
-
-                                if (producto != null) {
-                                  setState(() {
-                                    productoSeleccionado = v;
-                                    productoEscaneado = producto;
-                                  });
-                                }
-                              },
+                              onChanged: (v) =>
+                                  setState(() => idTallaSeleccionada = v),
                             ),
+                          ],
                           const SizedBox(height: 16),
                           DropdownButtonFormField<String>(
                             decoration: const InputDecoration(
@@ -293,6 +217,8 @@ class _InventarioScreenState extends State<InventarioScreen> {
                               prefixIcon: Icon(Icons.swap_horiz),
                             ),
                             value: tipoMovimiento,
+                            // "Venta" no aparece aquí: la genera el cliente
+                            // al comprar desde la pantalla de Productos.
                             items: const [
                               DropdownMenuItem(
                                 value: "Entrada",
@@ -301,10 +227,6 @@ class _InventarioScreenState extends State<InventarioScreen> {
                               DropdownMenuItem(
                                 value: "Salida",
                                 child: Text("Salida"),
-                              ),
-                              DropdownMenuItem(
-                                value: "Venta",
-                                child: Text("Venta"),
                               ),
                             ],
                             onChanged: (v) =>

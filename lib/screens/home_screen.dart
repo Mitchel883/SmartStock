@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/catalogo.dart';
+import '../services/sesion_usuario.dart';
 import '../widgets/product_card.dart';
-import '../widgets/search_box.dart';
 import 'agregar_producto_screen.dart';
-import 'editar_producto_screen.dart';
+import 'producto_detalle_screen.dart';
 import 'escaner_screen.dart';
 import 'login_screen.dart';
 
@@ -21,147 +22,51 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List productos = [];
   bool cargando = true;
+  String categoriaFiltro = "Todas";
 
   @override
   void initState() {
     super.initState();
     cargarProductos();
+    buscarController.addListener(() => setState(() {}));
   }
 
   Future<void> cargarProductos() async {
+    setState(() => cargando = true);
     final data = await ApiService.obtenerProductos();
+    if (!mounted) return;
     setState(() {
       productos = data;
       cargando = false;
     });
   }
 
-  Future<void> buscarProducto() async {
-    if (buscarController.text.trim().isEmpty) {
-      cargarProductos();
-      return;
-    }
-
-    final producto = await ApiService.buscarProducto(buscarController.text);
-
-    setState(() {
-      if (producto != null) {
-        productos = [producto];
-      } else {
-        productos = [];
-      }
-    });
+  List get _productosFiltrados {
+    final texto = buscarController.text.trim().toLowerCase();
+    return productos.where((p) {
+      final coincideCategoria =
+          categoriaFiltro == "Todas" || p["categoria"] == categoriaFiltro;
+      final coincideTexto = texto.isEmpty ||
+          (p["nombre"] ?? "").toString().toLowerCase().contains(texto) ||
+          (p["sku"] ?? "").toString().toLowerCase().contains(texto);
+      return coincideCategoria && coincideTexto;
+    }).toList();
   }
 
-  Future<void> eliminar(Map<String, dynamic> producto) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Eliminar producto"),
-        content: Text("¿Eliminar ${producto["nombre"]}?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text("Cancelar"),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text("Eliminar"),
-          ),
-        ],
+  Future<void> _abrirDetalle(Map<String, dynamic> producto) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductoDetalleScreen(producto: producto),
       ),
     );
-
-    if (ok != true) return;
-
-    final eliminado = await ApiService.eliminarProducto(
-      producto["id_producto"].toString(),
-    );
-
-    if (eliminado) {
-      cargarProductos();
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Producto eliminado")));
-      }
-    }
-  }
-
-  Future<void> comprarProducto(Map<String, dynamic> producto) async {
-    final stock = int.tryParse(producto["stock"].toString()) ?? 0;
-    final cantidadController = TextEditingController();
-
-    final cantidad = await showDialog<int>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Comprar producto"),
-        content: TextField(
-          controller: cantidadController,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: "Cantidad",
-            hintText: "Ingresa la cantidad a comprar",
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancelar"),
-          ),
-          FilledButton(
-            onPressed: () {
-              final cantidad = int.tryParse(cantidadController.text);
-              if (cantidad == null || cantidad <= 0) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("La cantidad debe ser mayor a cero"),
-                  ),
-                );
-                return;
-              }
-              if (cantidad > stock) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("No puedes comprar más del stock disponible"),
-                  ),
-                );
-                return;
-              }
-              Navigator.pop(context, cantidad);
-            },
-            child: const Text("Comprar"),
-          ),
-        ],
-      ),
-    );
-
-    if (cantidad == null) return;
-
-    final comprado = await ApiService.registrarMovimiento(
-      idProducto: producto["id_producto"].toString(),
-      tipoMovimiento: "Salida",
-      cantidad: cantidad.toString(),
-    );
-
-    if (comprado) {
-      await cargarProductos();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Compra realizada correctamente")),
-        );
-      }
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("No se pudo completar la compra")),
-        );
-      }
-    }
+    cargarProductos();
   }
 
   @override
   Widget build(BuildContext context) {
+    final filtrados = _productosFiltrados;
+
     return Scaffold(
       appBar: AppBar(
         title: Text("Productos • ${widget.rol}"),
@@ -173,15 +78,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 context,
                 MaterialPageRoute(builder: (_) => const EscanerScreen()),
               );
-              if (codigo != null) {
-                buscarController.text = codigo.toString();
-                buscarProducto();
+              if (codigo == null) return;
+              final producto = await ApiService.buscarProducto(
+                codigo.toString(),
+              );
+              if (producto != null && mounted) {
+                _abrirDetalle(producto);
+              } else if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text("Producto no encontrado")),
+                );
               }
             },
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            onPressed: () {
+            onPressed: () async {
+              await ApiService.cerrarSesion();
+              if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -191,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: widget.rol == "Cliente"
+      floatingActionButton: !SesionUsuario.puede("gestionar_productos")
           ? null
           : FloatingActionButton.extended(
               onPressed: () async {
@@ -210,43 +124,76 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: cargarProductos,
         child: Column(
           children: [
-            SearchBox(
-              controller: buscarController,
-              hint: "Buscar por ID de producto (o escanear QR)",
-              onSearch: buscarProducto,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TextField(
+                controller: buscarController,
+                decoration: InputDecoration(
+                  hintText: "Buscar por SKU o nombre...",
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  isDense: true,
+                ),
+              ),
             ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: ["Todas", ...Catalogo.categorias].map((c) {
+                  final seleccionada = c == categoriaFiltro;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(c),
+                      selected: seleccionada,
+                      onSelected: (_) =>
+                          setState(() => categoriaFiltro = c),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "Inventario total • ${filtrados.length} productos",
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
             Expanded(
               child: cargando
                   ? const Center(child: CircularProgressIndicator())
-                  : productos.isEmpty
-                  ? const Center(child: Text("No hay productos"))
-                  : ListView.builder(
-                      itemCount: productos.length,
-                      itemBuilder: (_, index) {
-                        final p = productos[index];
-                        return ProductCard(
-                          producto: p,
-                          onEdit: widget.rol == "Cliente"
-                              ? null
-                              : () async {
-                                  final r = await Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          EditarProductoScreen(producto: p),
-                                    ),
-                                  );
-                                  if (r == true) cargarProductos();
-                                },
-                          onDelete: widget.rol == "Administrador"
-                              ? () => eliminar(p)
-                              : null,
-                          onBuy: widget.rol == "Cliente"
-                              ? () => comprarProducto(p)
-                              : null,
-                        );
-                      },
-                    ),
+                  : filtrados.isEmpty
+                      ? const Center(child: Text("No hay productos"))
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(top: 4, bottom: 90),
+                          itemCount: filtrados.length,
+                          itemBuilder: (_, index) {
+                            final p = filtrados[index];
+                            return ProductCard(
+                              producto: p,
+                              onTap: () => _abrirDetalle(
+                                Map<String, dynamic>.from(p),
+                              ),
+                            );
+                          },
+                        ),
             ),
           ],
         ),

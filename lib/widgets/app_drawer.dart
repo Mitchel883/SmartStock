@@ -5,6 +5,8 @@ import '../screens/inventario_screen.dart';
 import '../screens/reportes_screen.dart';
 import '../screens/usuarios_screen.dart';
 import '../screens/login_screen.dart';
+import '../services/api_service.dart';
+import '../services/sesion_usuario.dart';
 
 class AppDrawer extends StatelessWidget {
   final String rol;
@@ -62,21 +64,21 @@ class AppDrawer extends StatelessWidget {
           title: 'Productos',
           page: HomeScreen(rol: rol),
         ),
-        if (rol != "Cliente")
+        if (SesionUsuario.puede("ver_inventario"))
           _item(
             context,
             icon: Icons.warehouse,
             title: 'Inventario',
             page: const InventarioScreen(),
           ),
-        if (rol == "Administrador")
+        if (SesionUsuario.puede("gestionar_usuarios"))
           _item(
             context,
             icon: Icons.people,
             title: 'Usuarios',
             page: const UsuariosScreen(),
           ),
-        if (rol == "Administrador")
+        if (SesionUsuario.puede("ver_reportes"))
           _item(
             context,
             icon: Icons.bar_chart,
@@ -87,7 +89,9 @@ class AppDrawer extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.logout),
           title: const Text('Cerrar sesión'),
-          onTap: () {
+          onTap: () async {
+            await ApiService.cerrarSesion();
+            if (!context.mounted) return;
             Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(builder: (_) => const LoginScreen()),

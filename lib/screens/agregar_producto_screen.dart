@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/api_service.dart';
+import '../widgets/stock_talla_editor.dart';
 
 class AgregarProductoScreen extends StatefulWidget {
   const AgregarProductoScreen({super.key});
@@ -16,16 +17,15 @@ class _AgregarProductoScreenState extends State<AgregarProductoScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final nombre = TextEditingController();
-  final categoria = TextEditingController();
-  final talla = TextEditingController();
   final color = TextEditingController();
   final precio = TextEditingController();
-  final stock = TextEditingController();
+
+  String? categoria;
+  Map<String, int> stockPorTalla = {};
 
   bool guardando = false;
 
   File? imagenSeleccionada;
-
   final ImagePicker picker = ImagePicker();
 
   Widget campo(
@@ -65,15 +65,32 @@ class _AgregarProductoScreenState extends State<AgregarProductoScreen> {
 
   Future<void> guardar() async {
     if (!_formKey.currentState!.validate()) return;
+
+    if (categoria == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Elige una categoría")),
+      );
+      return;
+    }
+
+    final tallasConStock = Map<String, int>.from(stockPorTalla)
+      ..removeWhere((_, v) => v <= 0);
+
+    if (tallasConStock.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Agrega stock en al menos una talla")),
+      );
+      return;
+    }
+
     setState(() => guardando = true);
 
     final ok = await ApiService.agregarProducto(
       nombre: nombre.text,
-      categoria: categoria.text,
-      talla: talla.text,
+      categoria: categoria!,
       color: color.text,
       precio: precio.text,
-      stock: stock.text,
+      tallas: tallasConStock,
       imagen: imagenSeleccionada,
     );
 
@@ -98,8 +115,6 @@ class _AgregarProductoScreenState extends State<AgregarProductoScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Icon(Icons.inventory_2, size: 72),
-            const SizedBox(height: 20),
             Center(
               child: GestureDetector(
                 onTap: seleccionarImagen,
@@ -126,8 +141,22 @@ class _AgregarProductoScreenState extends State<AgregarProductoScreen> {
 
             const SizedBox(height: 20),
             campo(nombre, "Nombre", Icons.badge),
-            campo(categoria, "Categoría", Icons.category),
-            campo(talla, "Talla", Icons.straighten),
+
+            const Text(
+              "Categoría",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            const SizedBox(height: 8),
+            CategoriaSelector(
+              categoriaSeleccionada: categoria,
+              onChanged: (c) => setState(() {
+                categoria = c;
+                // Al cambiar de categoría cambian las tallas válidas
+                stockPorTalla = {};
+              }),
+            ),
+
+            const SizedBox(height: 20),
             campo(color, "Color", Icons.palette),
             campo(
               precio,
@@ -135,8 +164,32 @@ class _AgregarProductoScreenState extends State<AgregarProductoScreen> {
               Icons.attach_money,
               type: TextInputType.number,
             ),
-            campo(stock, "Stock", Icons.numbers, type: TextInputType.number),
+
             const SizedBox(height: 12),
+
+            if (categoria != null) ...[
+              const Text(
+                "Stock por talla",
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: StockPorTallaEditor(
+                    categoria: categoria!,
+                    stockPorTalla: stockPorTalla,
+                    onChanged: (m) => setState(() => stockPorTalla = m),
+                  ),
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: guardando ? null : guardar,
               icon: guardando
